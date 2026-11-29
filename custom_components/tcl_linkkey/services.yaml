@@ -1,0 +1,25 @@
+send_ussd:
+  name: Send USSD
+  description: Send a USSD code and synchronously collect its reply. Supply menu replies in order when the carrier returns an interactive menu.
+  fields:
+    entry_id:
+      name: Modem entry
+      description: Required only when more than one IK41 is configured.
+      selector:
+        text:
+    code:
+      name: USSD code
+      description: Initial code, containing only digits, * and #.
+      required: true
+      example: "*100#"
+      selector:
+        text:
+    responses:
+      name: Menu replies
+      description: Optional ordered list of numeric menu selections; maximum eight replies per exchange.
+      example:
+        - "2"
+        - "3"
+      selector:
+        text:
+          multiple: true

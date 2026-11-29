@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TCL LinkKey IK41",
+        "description": "Connect to the modem's local web interface. Logging in can end another active web-UI session.",
+        "data": {
+          "host": "Modem URL",
+          "password": "Web-interface password (leave empty if the modem has none)",
+          "scan_interval": "Status polling interval (seconds)",
+          "ussd_enabled": "Automatically check carrier allowance"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the modem or its response was invalid.",
+      "invalid_auth": "The modem rejected the password.",
+      "not_ik41": "The connected device did not identify as an IK41."
+    },
+    "abort": {
+      "already_configured": "This modem is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling and carrier allowance",
+        "data": {
+          "scan_interval": "Status polling interval (seconds)",
+          "ussd_enabled": "Automatically check carrier allowance"
+        }
+      }
+    }
+  },
+  "services": {
+    "send_ussd": {
+      "name": "Send USSD",
+      "description": "Send a USSD code, collect its response, and optionally follow an interactive carrier menu.",
+      "fields": {
+        "entry_id": {
+          "name": "Modem entry",
+          "description": "Required only when more than one IK41 is configured."
+        },
+        "code": {
+          "name": "USSD code",
+          "description": "Initial code containing digits, * and #."
+        },
+        "responses": {
+          "name": "Menu replies",
+          "description": "Ordered menu selections to send synchronously, up to eight replies."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_loaded_entry": {
+      "message": "No TCL LinkKey IK41 entry is loaded."
+    },
+    "entry_required": {
+      "message": "More than one IK41 is configured. Select a modem entry."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "network_type": {
+        "state": {
+          "no_service": "No service",
+          "gprs": "GPRS (2G)",
+          "edge": "EDGE (2G)",
+          "hspa": "HSPA (3G)",
+          "hsupa": "HSUPA (3G)",
+          "umts": "UMTS (3G)",
+          "hspa_plus": "HSPA+ (3G)",
+          "dc_hspa_plus": "DC-HSPA+ (3G)",
+          "lte": "LTE (4G)",
+          "lte_plus": "LTE+ (4G+)"
+        }
+      },
+      "sim_status": {
+        "state": {
+          "no_sim": "No SIM",
+          "sim_error": "SIM error",
+          "pin_required": "PIN required",
+          "puk_required": "PUK required",
+          "simlock_required": "SIM lock code required",
+          "puk_blocked": "Blocked (PUK exhausted)",
+          "invalid_sim": "Invalid SIM",
+          "ready": "Ready",
+          "initializing": "Initializing"
+        }
+      }
+    }
+  }
+}

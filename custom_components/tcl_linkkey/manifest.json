@@ -1,0 +1,11 @@
+{
+  "domain": "tcl_linkkey",
+  "name": "TCL LinkKey IK41",
+  "codeowners": ["@Bluscream"],
+  "config_flow": true,
+  "documentation": "https://github.com/Bluscream/tcl-linkkey-hass",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.2.0"
+}
