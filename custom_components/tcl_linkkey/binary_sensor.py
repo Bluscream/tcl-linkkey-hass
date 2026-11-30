@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from homeassistant.components.binary_sensor import BinarySensorEntity, BinarySensorEntityDescription
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+    BinarySensorEntityDescription,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -58,12 +62,31 @@ class Ik41BinarySensor(Ik41Entity, BinarySensorEntity):
         return is_roaming(value)
 
 
+class ModemReachableSensor(Ik41Entity, BinarySensorEntity):
+    """Whether the modem's web API answers; off e.g. while a router keeps the stick powered down."""
+
+    _attr_name = "Modem reachable"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _available_offline = True
+
+    def __init__(self, coordinator: Ik41Coordinator) -> None:
+        super().__init__(coordinator, "reachable")
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data.reachable
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: Ik41ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up modem binary sensors."""
-    async_add_entities(
-        [Ik41BinarySensor(entry.runtime_data, description) for description in DESCRIPTIONS]
-    )
+    coordinator = entry.runtime_data
+    entities: list[BinarySensorEntity] = [
+        Ik41BinarySensor(coordinator, description) for description in DESCRIPTIONS
+    ]
+    entities.append(ModemReachableSensor(coordinator))
+    async_add_entities(entities)

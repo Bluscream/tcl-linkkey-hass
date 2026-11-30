@@ -93,6 +93,8 @@ class Ik41SensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[ModemData], StateType | date]
     attrs_fn: Callable[[ModemData], _Attrs] | None = None
+    # Carrier allowance comes from the last USSD check, so it stays valid while the modem is off.
+    available_offline: bool = False
 
 
 def _allowance_value(
@@ -174,6 +176,7 @@ SENSORS: tuple[Ik41SensorDescription, ...] = (
     ),
     Ik41SensorDescription(
         key="remaining_data",
+        available_offline=True,
         name="Remaining mobile data",
         icon="mdi:database-arrow-down",
         device_class=SensorDeviceClass.DATA_SIZE,
@@ -189,6 +192,7 @@ SENSORS: tuple[Ik41SensorDescription, ...] = (
     ),
     Ik41SensorDescription(
         key="remaining_data_percent",
+        available_offline=True,
         name="Remaining mobile data percentage",
         icon="mdi:gauge",
         native_unit_of_measurement=PERCENTAGE,
@@ -198,6 +202,7 @@ SENSORS: tuple[Ik41SensorDescription, ...] = (
     ),
     Ik41SensorDescription(
         key="remaining_units",
+        available_offline=True,
         name="Remaining units",
         icon="mdi:phone-message",
         state_class=SensorStateClass.MEASUREMENT,
@@ -214,6 +219,7 @@ SENSORS: tuple[Ik41SensorDescription, ...] = (
     ),
     Ik41SensorDescription(
         key="allowance_valid_until",
+        available_offline=True,
         name="Allowance valid until",
         icon="mdi:calendar-end",
         device_class=SensorDeviceClass.DATE,
@@ -231,6 +237,7 @@ class Ik41Sensor(Ik41Entity, SensorEntity):
     def __init__(self, coordinator: Ik41Coordinator, description: Ik41SensorDescription) -> None:
         super().__init__(coordinator, description.key)
         self.entity_description = description
+        self._available_offline = description.available_offline
 
     @property
     def native_value(self) -> StateType | date:

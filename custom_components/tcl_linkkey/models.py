@@ -31,3 +31,6 @@ class ModemData:
     sms_storage: dict[str, object]
     allowance: Allowance | None
     allowance_error: str | None = None
+    # False while the modem cannot be reached, e.g. a router that powers the stick only while
+    # it is the active (backup) connection. The live dicts above are then empty.
+    reachable: bool = True

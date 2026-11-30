@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import asdict, fields
 from datetime import UTC, datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import Ik41ApiClient, Ik41ApiError, UssdError, parse_allowance
+from .api import CannotConnectError, Ik41ApiClient, Ik41ApiError, UssdError, parse_allowance
 from .codes import SIM_STATE, decode, is_roaming
 from .const import (
     CONF_SCAN_INTERVAL,
@@ -24,6 +26,7 @@ from .models import Allowance, ModemData
 from .sms_events import SmsEventTracker
 
 _LOGGER = logging.getLogger(__name__)
+_STORE_VERSION = 1
 
 
 class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
@@ -41,6 +44,10 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
         self._last_network_identity: tuple[str | None, str | None, str | None] | None = None
         self._last_sim_state: str | int | None = None
         self._sms_events = SmsEventTracker(hass, entry)
+        self._reachable: bool | None = None
+        self._store: Store[dict[str, object]] = Store(
+            hass, _STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.allowance"
+        )
         super().__init__(
             hass,
             _LOGGER,
@@ -62,8 +69,50 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
             _LOGGER.warning("Manual carrier balance refresh failed (%s)", type(err).__name__)
         await self.async_request_refresh()
 
+    async def async_load_allowance(self) -> None:
+        """Restore the last carrier allowance, so it survives restarts while the modem is off."""
+        stored = await self._store.async_load()
+        if not isinstance(stored, dict):
+            return
+        values = {f.name: stored.get(f.name) for f in fields(Allowance)}
+        try:
+            self._allowance = Allowance(**values)
+        except TypeError:
+            _LOGGER.debug("Ignoring unreadable stored allowance")
+
+    def _offline_data(self) -> ModemData:
+        """Snapshot for an unreachable modem: no live values, last allowance kept."""
+        return ModemData(
+            system_info={},
+            system_status={},
+            network_info={},
+            connection_state={},
+            usage_record={},
+            usage_settings={},
+            sim_status={},
+            sms_storage={},
+            allowance=self._allowance,
+            allowance_error=self._allowance_error,
+            reachable=False,
+        )
+
     async def _async_update_data(self) -> ModemData:
         """Collect API snapshots without allowing a USSD failure to hide core sensors."""
+        try:
+            data = await self._async_read_modem()
+        except CannotConnectError:
+            # Expected when the router powers the stick only during a failover: report it as
+            # unreachable instead of failing, so the last allowance stays visible.
+            if self._reachable is not False:
+                _LOGGER.info("Modem not reachable; keeping last known allowance")
+            self._reachable = False
+            return self._offline_data()
+        if self._reachable is False:
+            _LOGGER.info("Modem reachable again")
+        self._reachable = True
+        return data
+
+    async def _async_read_modem(self) -> ModemData:
         try:
             await self.client.async_ensure_session()
             system_info = await self.client.async_get("GetSystemInfo")
@@ -74,6 +123,8 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
             usage_settings = await self.client.async_get("GetUsageSettings")
             sim_status = await self.client.async_get("GetSimStatus")
             sms_storage = await self.client.async_get("GetSMSStorageState")
+        except CannotConnectError:
+            raise
         except Ik41ApiError as err:
             raise UpdateFailed("Unable to read modem status") from err
 
@@ -119,6 +170,10 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
             self._set_allowance(allowance)
             self._allowance_error = None
 
+    def _save_allowance(self) -> None:
+        if self._allowance is not None:
+            self._store.async_delay_save(lambda: asdict(self._allowance), 5)
+
     async def async_send_ussd(self, code: str, responses: list[str]) -> dict[str, object]:
         """Run one response-bearing USSD exchange without racing allowance polling."""
         allowance_updated = False
@@ -145,6 +200,7 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
         """Update allowance state and fire only the exhausted transition."""
         previous = self._allowance
         self._allowance = allowance
+        self._save_allowance()
         if (
             previous is not None
             and previous.remaining_data_gb is not None

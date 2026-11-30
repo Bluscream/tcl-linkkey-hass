@@ -27,8 +27,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ik41ConfigEntry) -> bool
     session = create_modem_session()
     client = Ik41ApiClient(session, entry.data[CONF_HOST], entry.data.get(CONF_PASSWORD, ""))
     try:
-        await client.async_ensure_session()
+        # No up-front connection check: an unreachable modem (e.g. powered only while it is the
+        # router's active backup) is a normal state that the coordinator reports, not a failure.
         coordinator = Ik41Coordinator(hass, entry, client)
+        await coordinator.async_load_allowance()
         await coordinator.async_config_entry_first_refresh()
     except BaseException:
         await session.close()

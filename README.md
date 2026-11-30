@@ -45,7 +45,20 @@ password is only needed if your stick's web UI asks for one.
 | Remaining units | count | total, percentage |
 | Allowance valid until | date | – |
 | Mobile data connected / Roaming | on/off | – |
+| Modem reachable | on/off (diagnostic) | – |
 | Refresh carrier allowance / Restart | buttons | – |
+
+### When the stick is off
+
+A router used as failover (e.g. a FRITZ!Box with the stick as its USB backup) often powers the
+stick only while the backup connection is in use. That is treated as a normal state, not an error:
+
+- **Modem reachable** turns off; live readings (signal, network, SIM, connection, SMS) and the
+  buttons become unavailable until the stick answers again.
+- The carrier allowance sensors keep the last checked values; they cannot change while the stick
+  is off. The last reading is stored, so it also survives Home Assistant restarts.
+- The integration keeps polling at the normal interval and picks the stick up on its own once the
+  router powers it.
 
 Numeric modem status codes are decoded with the tables from the stick's own web UI
 (`codes.py`); every decoded attribute keeps the raw number as `<Field>_code`. Note the stick

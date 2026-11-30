@@ -13,6 +13,14 @@ class Ik41Entity(CoordinatorEntity[Ik41Coordinator]):
     """Base class that groups all entities under the same modem device."""
 
     _attr_has_entity_name = True
+    # Entities whose value is still meaningful while the modem is unreachable (stored allowance,
+    # the reachability sensor itself) set this to True; live readings go unavailable instead.
+    _available_offline = False
+
+    @property
+    def available(self) -> bool:
+        """Live values are unavailable while the modem cannot be reached."""
+        return super().available and (self._available_offline or self.coordinator.data.reachable)
 
     def __init__(self, coordinator: Ik41Coordinator, key: str) -> None:
         super().__init__(coordinator)
