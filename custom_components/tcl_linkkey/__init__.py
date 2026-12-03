@@ -7,7 +7,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .api import Ik41ApiClient, create_modem_session
-from .const import CONF_HOST, CONF_PASSWORD
+from .const import CONF_HOST, CONF_PASSWORD, DOMAIN
 from .coordinator import Ik41Coordinator
 from .services import async_setup_services
 
@@ -31,11 +31,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: Ik41ConfigEntry) -> bool
         # router's active backup) is a normal state that the coordinator reports, not a failure.
         coordinator = Ik41Coordinator(hass, entry, client)
         await coordinator.async_load_allowance()
-        await coordinator.async_config_entry_first_refresh()
     except BaseException:
         await session.close()
         raise
     entry.async_on_unload(session.close)
+    # Start as "unreachable" with the stored allowance and probe the modem in the
+    # background: awaiting the first refresh made Home Assistant's startup wait out the
+    # 10 s request timeout whenever the stick is unpowered, which is its normal state.
+    coordinator.data = coordinator.offline_data()
+    entry.async_create_background_task(
+        hass, coordinator.async_refresh(), f"{DOMAIN} first refresh {entry.title}"
+    )
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

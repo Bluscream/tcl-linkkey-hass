@@ -80,7 +80,7 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
         except TypeError:
             _LOGGER.debug("Ignoring unreadable stored allowance")
 
-    def _offline_data(self) -> ModemData:
+    def offline_data(self) -> ModemData:
         """Snapshot for an unreachable modem: no live values, last allowance kept."""
         return ModemData(
             system_info={},
@@ -106,7 +106,7 @@ class Ik41Coordinator(DataUpdateCoordinator[ModemData]):
             if self._reachable is not False:
                 _LOGGER.info("Modem not reachable; keeping last known allowance")
             self._reachable = False
-            return self._offline_data()
+            return self.offline_data()
         if self._reachable is False:
             _LOGGER.info("Modem reachable again")
         self._reachable = True
